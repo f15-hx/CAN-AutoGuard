@@ -1,13 +1,12 @@
-export function renderStatusBadge(status){
-  const value=String(status||"Unknown");
-  const type=value.toLowerCase();
-  let color="badge-info";
-  if(["normal","online","safe","success","healthy"].includes(type)){
-    color="badge-success";
-  }else if(["warning","warn","suspicious"].includes(type)){
-    color="badge-warning";
-  }else if(["critical","error","offline","danger"].includes(type)){
-    color="badge-danger";
+export function renderStatusBadge(status="Unknown"){
+  const value=String(status).toLowerCase();
+  let type="info";
+  if(value==="critical"||value==="high"||value==="danger"){
+    type="danger";
+  }else if(value==="warning"||value==="medium"){
+    type="warning";
+  }else if(value==="normal"||value==="healthy"||value==="low"||value==="success"){
+    type="success";
   }
-  return `<span class="badge ${color}">${value}</span>`;
+  return `<span class="badge badge-${type}">${status}</span>`;
 }
