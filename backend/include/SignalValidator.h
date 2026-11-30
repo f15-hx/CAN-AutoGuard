@@ -1,5 +1,4 @@
 #pragma once
-#pragma once
 
 #include "DbcParser.h"
 #include "IDetector.h"
@@ -9,7 +8,8 @@ using namespace std;
 
 struct Last 
 { 
-  double value; uint64_t ts; 
+  double value; 
+  uint64_t ts; 
 };
 
 class SignalValidator : public IDetector 
