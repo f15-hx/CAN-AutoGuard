@@ -1,15 +1,18 @@
+// Owner: M4 | Router and startup
 import {renderSidebar} from "./components/Sidebar.js";
 import {renderTopBar} from "./components/TopBar.js";
 import {renderOverview,initOverviewCharts} from "./pages/overview.js";
 import {renderAnalytics,initAnalyticsCharts} from "./pages/analytics.js";
+import {renderAlerts,initAlertsCharts} from "./pages/alerts.js";
+import {renderSettings,initSettings} from "./pages/settings.js";
 
 const pages={
   overview:{title:"Overview"},
   traffic:{title:"Live Traffic",content:"Live traffic page is being developed by M1."},
-  alerts:{title:"Alerts",content:"Security alerts will appear here."},
+  alerts:{title:"Alerts"},
   attacklab:{title:"Attack Lab",content:"Attack Lab is being developed by M2."},
   analytics:{title:"Analytics"},
-  settings:{title:"Settings",content:"Settings and reports will appear here."}
+  settings:{title:"Settings"}
 };
 
 function renderApp(){
@@ -27,6 +30,12 @@ function renderApp(){
   }else if(pageId==="analytics"){
     content.innerHTML=renderAnalytics();
     initAnalyticsCharts();
+  }else if(pageId==="alerts"){
+    content.innerHTML=renderAlerts();
+    initAlertsCharts();
+  }else if(pageId==="settings"){
+    content.innerHTML=renderSettings();
+    initSettings();
   }else{
     content.innerHTML=`
       <div class="page-placeholder">
