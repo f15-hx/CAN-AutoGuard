@@ -1,25 +1,37 @@
+// Owner: M4 | Router and startup
 import {renderSidebar} from "./components/Sidebar.js";
 import {renderTopBar} from "./components/TopBar.js";
 import {renderOverview,initOverviewCharts} from "./pages/overview.js";
+import {renderAnalytics,initAnalyticsCharts} from "./pages/analytics.js";
+import {renderAlerts,initAlertsCharts} from "./pages/alerts.js";
 
 const pages={
   overview:{title:"Overview"},
   traffic:{title:"Live Traffic",content:"Live traffic page is being developed by M1."},
-  alerts:{title:"Alerts",content:"Security alerts will appear here."},
+  alerts:{title:"Alerts"},
   attacklab:{title:"Attack Lab",content:"Attack Lab is being developed by M2."},
-  analytics:{title:"Analytics",content:"Analytics charts will appear here."},
+  analytics:{title:"Analytics"},
   settings:{title:"Settings",content:"Settings and reports will appear here."}
 };
 
 function renderApp(){
   const pageId=location.hash.slice(1)||"overview";
   const page=pages[pageId]||pages.overview;
+
   document.getElementById("sidebar").innerHTML=renderSidebar(pageId);
   document.getElementById("topbar").innerHTML=renderTopBar(page.title);
+
   const content=document.getElementById("page-content");
+
   if(pageId==="overview"){
     content.innerHTML=renderOverview();
     initOverviewCharts();
+  }else if(pageId==="analytics"){
+    content.innerHTML=renderAnalytics();
+    initAnalyticsCharts();
+  }else if(pageId==="alerts"){
+    content.innerHTML=renderAlerts();
+    initAlertsCharts();
   }else{
     content.innerHTML=`
       <div class="page-placeholder">
