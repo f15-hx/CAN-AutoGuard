@@ -1,0 +1,25 @@
+CXX = C:/TDM-GCC-32/bin/g++.exe
+BM_LIB = -L"C:\Program Files (x86)\BUSMASTER_v3.2.2\SimulatedSystems\OBJ" -lWrapper_CAN
+
+BM_INCLUDES = -I"C:\Program Files (x86)\BUSMASTER_v3.2.2\SimulatedSystems\Include"
+
+CXXFLAGS = -Wall -c
+#$(BM_INCLUDE)
+
+dll = DoorECU.dll
+
+DBOBJFILE = 
+
+DBINCLUDES = 
+
+
+all: $(dll)
+
+$(dll): DoorECU.o
+	$(CXX) -shared -Wl,--dll  DoorECU.o $(DBOBJFILE) $(BM_LIB) -o $@
+
+DoorECU.o: C:/GITHUB~1/CAN-AU~1/BUSMAS~1/nodes/DoorECU.cpp
+	$(CXX) $(DBINCLUDES) $(CXXFLAGS) $(BM_INCLUDES) $< -o $@
+
+clean: 
+	del /f DoorECU.o

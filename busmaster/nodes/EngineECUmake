@@ -1,0 +1,25 @@
+CXX = C:/TDM-GCC-32/bin/g++.exe
+BM_LIB = -L"C:\Program Files (x86)\BUSMASTER_v3.2.2\SimulatedSystems\OBJ" -lWrapper_CAN
+
+BM_INCLUDES = -I"C:\Program Files (x86)\BUSMASTER_v3.2.2\SimulatedSystems\Include"
+
+CXXFLAGS = -Wall -c
+#$(BM_INCLUDE)
+
+dll = EngineECU.dll
+
+DBOBJFILE = 
+
+DBINCLUDES = 
+
+
+all: $(dll)
+
+$(dll): EngineECU.o
+	$(CXX) -shared -Wl,--dll  EngineECU.o $(DBOBJFILE) $(BM_LIB) -o $@
+
+EngineECU.o: C:/GITHUB~1/CAN-AU~1/BUSMAS~1/nodes/ENGINE~1.CPP
+	$(CXX) $(DBINCLUDES) $(CXXFLAGS) $(BM_INCLUDES) $< -o $@
+
+clean: 
+	del /f EngineECU.o
