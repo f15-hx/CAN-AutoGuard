@@ -11,6 +11,50 @@ let alertData=[
   {id:5,time:"10:10:21",severity:"Low",ecu:"ECU-02",type:"Monitor Event",description:"Monitoring event recorded",status:"Resolved"}
 ];
 
+function renderStats(){
+  const active=alertData.filter(alert=>alert.status==="Active").length;
+  const critical=alertData.filter(alert=>alert.severity==="Critical").length;
+  const high=alertData.filter(alert=>alert.severity==="High").length;
+
+  const stats=[
+    {title:"Total Alerts",value:String(alertData.length),subtitle:"Sample events",icon:"⚠"},
+    {title:"Critical Alerts",value:String(critical),subtitle:"Critical severity",icon:"●"},
+    {title:"High Alerts",value:String(high),subtitle:"High severity",icon:"▲"},
+    {title:"Active Alerts",value:String(active),subtitle:"Require review",icon:"!"}
+  ];
+
+  const container=document.getElementById("alerts-stats");
+  if(container){
+    container.innerHTML=stats.map(stat=>renderStatCard(stat.title,stat.value,stat.subtitle,stat.icon)).join("");
+  }
+
+  const resolved=alertData.filter(alert=>alert.status==="Resolved").length;
+  const status=document.getElementById("alert-status-summary");
+  if(status){
+    status.innerHTML=`
+      <div class="empty-state">
+        <strong>${active} active alerts</strong><br>
+        ${resolved} resolved alerts
+      </div>
+    `;
+  }
+
+  updateSeverityChart();
+}
+
+function updateSeverityChart(){
+  const canvas=document.getElementById("alerts-severity-chart");
+  if(!canvas||!canvas.chart)return;
+
+  canvas.chart.data.datasets[0].data=[
+    alertData.filter(a=>a.severity==="Low").length,
+    alertData.filter(a=>a.severity==="Medium").length,
+    alertData.filter(a=>a.severity==="High").length,
+    alertData.filter(a=>a.severity==="Critical").length
+  ];
+  canvas.chart.update();
+}
+
 function renderFilteredAlerts(){
   const search=document.getElementById("alert-search")?.value.toLowerCase()||"";
   const severity=document.getElementById("severity-filter")?.value||"all";
@@ -50,18 +94,6 @@ function renderFilteredAlerts(){
 }
 
 export function renderAlerts(){
-  const active=alertData.filter(alert=>alert.status==="Active").length;
-  const critical=alertData.filter(alert=>alert.severity==="Critical").length;
-  const high=alertData.filter(alert=>alert.severity==="High").length;
-  const resolved=alertData.filter(alert=>alert.status==="Resolved").length;
-
-  const stats=[
-    {title:"Total Alerts",value:String(alertData.length),subtitle:"Sample events",icon:"⚠"},
-    {title:"Critical Alerts",value:String(critical),subtitle:"Critical severity",icon:"●"},
-    {title:"High Alerts",value:String(high),subtitle:"High severity",icon:"▲"},
-    {title:"Active Alerts",value:String(active),subtitle:"Require review",icon:"!"},
-  ];
-
   return `
     <div class="overview-page">
       <div class="overview-welcome">
@@ -72,9 +104,7 @@ export function renderAlerts(){
         <span class="badge badge-warning">Demo Alerts</span>
       </div>
 
-      <div class="stats-grid">
-        ${stats.map(stat=>renderStatCard(stat.title,stat.value,stat.subtitle,stat.icon)).join("")}
-      </div>
+      <div class="stats-grid" id="alerts-stats"></div>
 
       <div class="overview-grid">
         ${renderBarChart("alerts-severity-chart","Alerts by Severity")}
@@ -82,12 +112,7 @@ export function renderAlerts(){
           <div class="panel-header">
             <h3 class="card-title">Alert Status</h3>
           </div>
-          <div class="panel-body">
-            <div class="empty-state">
-              ${active} active alerts<br>
-              ${resolved} resolved alerts
-            </div>
-          </div>
+          <div class="panel-body" id="alert-status-summary"></div>
         </div>
       </div>
 
@@ -142,6 +167,7 @@ export function renderAlerts(){
 }
 
 export function initAlertsCharts(){
+  renderStats();
   renderFilteredAlerts();
 
   ["alert-search","severity-filter","type-filter","status-filter"].forEach(id=>{
@@ -168,10 +194,14 @@ export function initAlertsCharts(){
     tbody.addEventListener("click",event=>{
       const button=event.target.closest(".resolve-alert");
       if(!button)return;
+
       const id=Number(button.dataset.id);
       const alert=alertData.find(item=>item.id===id);
-      if(alert)alert.status="Resolved";
-      renderFilteredAlerts();
+      if(alert&&alert.status==="Active"){
+        alert.status="Resolved";
+        renderFilteredAlerts();
+        renderStats();
+      }
     });
   }
 
@@ -184,12 +214,7 @@ export function initAlertsCharts(){
         labels:["Low","Medium","High","Critical"],
         datasets:[{
           label:"Alert Count",
-          data:[
-            alertData.filter(a=>a.severity==="Low").length,
-            alertData.filter(a=>a.severity==="Medium").length,
-            alertData.filter(a=>a.severity==="High").length,
-            alertData.filter(a=>a.severity==="Critical").length
-          ],
+          data:[0,0,0,0],
           backgroundColor:["#38d996","#f5c542","#f08c46","#ef5350"]
         }]
       },
@@ -203,5 +228,6 @@ export function initAlertsCharts(){
         }
       }
     });
+    updateSeverityChart();
   }
 }
