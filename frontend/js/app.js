@@ -4,6 +4,7 @@ import {renderTopBar} from "./components/TopBar.js";
 import {renderOverview,initOverviewCharts} from "./pages/overview.js";
 import {renderAnalytics,initAnalyticsCharts} from "./pages/analytics.js";
 import {renderAlerts,initAlertsCharts} from "./pages/alerts.js";
+import {renderSettings,initSettings} from "./pages/settings.js";
 
 const pages={
   overview:{title:"Overview"},
@@ -11,7 +12,7 @@ const pages={
   alerts:{title:"Alerts"},
   attacklab:{title:"Attack Lab",content:"Attack Lab is being developed by M2."},
   analytics:{title:"Analytics"},
-  settings:{title:"Settings",content:"Settings and reports will appear here."}
+  settings:{title:"Settings"}
 };
 
 function renderApp(){
@@ -32,6 +33,9 @@ function renderApp(){
   }else if(pageId==="alerts"){
     content.innerHTML=renderAlerts();
     initAlertsCharts();
+  }else if(pageId==="settings"){
+    content.innerHTML=renderSettings();
+    initSettings();
   }else{
     content.innerHTML=`
       <div class="page-placeholder">
