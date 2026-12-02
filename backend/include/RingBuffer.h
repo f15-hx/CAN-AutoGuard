@@ -19,7 +19,7 @@ public:
   bool push(const T& item) 
   {
     lock_guard<mutex> lock(m);
-    if (buffer.empty() || count_ == buffer.size()) 
+    if (buffer.empty() || count == buffer.size()) 
     {
       ++dropped;
       return false;
@@ -33,10 +33,10 @@ public:
   bool pop(T& out) 
   {
     lock_guard<mutex> lock(m);
-    if (count_ == 0) return false;
+    if (count == 0) return false;
     out = move(buffer[head]);
     head = (head + 1) % buffer.size();
-    --count_;
+    --count;
     return true;
   }
 
