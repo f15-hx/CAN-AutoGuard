@@ -4,6 +4,7 @@
 #include "IDetector.h"
 #include <atomic>
 #include <memory>
+#include <mutex>
 #include <vector>
 using namespace std;
 
@@ -26,6 +27,7 @@ class DetectionEngine
   atomic<Mode> Mod{Mode :: IDS};
   double blockThreshold_ = 0.7;
   EngineStats statistics;
+  mutable mutex statsMutex;
 public:
   explicit DetectionEngine(AlertManager& alerts) : Alerts(alerts) {}
   void registerDetector(shared_ptr<IDetector> d);
@@ -45,6 +47,7 @@ public:
   }
   EngineStats stats() const 
   { 
+    lock_guard<mutex> lock(statsMutex);
     return statistics; 
   }
 };

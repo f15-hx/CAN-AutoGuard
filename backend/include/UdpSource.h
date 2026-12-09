@@ -11,6 +11,7 @@ class UdpSource : public FrameSource
   uint16_t port;
   atomic<bool> running{false};
   thread worker;
+  intptr_t sock = -1;
   void run();
   public:
   explicit UdpSource(uint16_t p) : port(p) {}
