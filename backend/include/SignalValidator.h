@@ -1,4 +1,3 @@
-// Owner: M1 | Range and rate-of-change checks
 // SignalValidator.h (M1) - range + rate-of-change + cross-signal checks.
 // DSA: unordered_map<signal, last value> = O(1) state per signal.
 // Catches spoofing: a fake speed that is in range still shows up as an
