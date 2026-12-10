@@ -8,6 +8,16 @@
 #include "DetectionResult.h"
 using namespace std;
 
+enum class AttackType
+{
+  None,
+  Spoofing,
+  Replay,
+  Flooding,
+  Fuzzing,
+  Unknown
+};
+
 struct AttackParams
 {
   AttackType type = AttackType :: None;
