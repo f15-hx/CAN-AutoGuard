@@ -1,67 +1,96 @@
-#pragma once
-
-#include <atomic>
-#include <cstdint>
-#include <mutex>
-#include <vector>
-#include <thread>
-#include "DetectionResult.h"
+ Whitelist checks (unknown ID, wrong DLC) on an AVL tree
+#include "Whitelist.h"
+#include <algorithm>
+#include <sstream>
 using namespace std;
 
-enum class AttackType
+void Whitelist::update(Node& n)
 {
-  None,
-  Spoofing,
-  Replay,
-  Flooding,
-  Fuzzing,
-  Unknown
-};
+  n.height = 1 + max(height(n.left), height(n.right));
+}
 
-struct AttackParams
+void Whitelist::rotateRight(unique_ptr<Node>& n)
 {
-  AttackType type = AttackType :: None;
-  uint32_t targetId = 0x200;
-  double value = 255.0;
-  int rate = 100;
-  int duration = 5; 
-  int recordWindow = 2;
-  int delay = 5;
-  int seed = 1;
-};
+  unique_ptr<Node> l = move(n->left);
+  n->left = move(l->right);
+  update(*n);
+  l->right = move(n);
+  n = move(l);
+  update(*n);
+}
 
-struct AttackRun
+void Whitelist::rotateLeft(unique_ptr<Node>& n)
 {
-  int runId = 0;
-  AttackParams params;
-  uint64_t startUs = 0, endUs = 0;
-  string state = "running";
-};
+  unique_ptr<Node> r = move(n->right);
+  n->right = move(r->left);
+  update(*n);
+  r->left = move(n);
+  n = move(r);
+  update(*n);
+}
 
-class AttackController
+void Whitelist::insert(unique_ptr<Node>& n, uint32_t id, const MessageRule& rule)
 {
-  string commandFile = "busmaster/attack_commands/command.txt";
-  atomic<bool> running{false};
-  AttackParams current;
-  uint64_t startTimeUs = 0, endTimeUs = 0;
-  thread worker;
-  vector<AttackRun> runs;
-  int nextRunId = 1;
-  int cmdSeq = 0;
-  mutable mutex m;
-  bool writeCommand(const string& line);
-  void joinWorker();
-public:
-  explicit AttackController(string cmdFile = "busmaster/attack_commands/command.txt") : commandFile(move(cmdFile)) {}
-  ~AttackController() 
-  { 
-    stop(); 
+  if (!n) { n = make_unique<Node>(); n->id = id; n->rule = rule; return; }
+  if (id == n->id) { n->rule = rule; return; }
+  insert(id < n->id ? n->left : n->right, id, rule);
+  update(*n);
+
+  int balance = height(n->left) - height(n->right);
+  if (balance > 1)
+  {
+    if (height(n->left->left) < height(n->left->right)) rotateLeft(n->left);    // left-right
+    rotateRight(n);
   }
-  bool start(const AttackParams& p);  
-  bool start(AttackType type, uint32_t targetId, int durationSec, int intensity);
-  void stop();
-  bool isRunning() const;
-  uint64_t currentWindow() const;
-  vector<AttackRun> history() const;
-  static const char* scenarioName(AttackType t);
-};
+  else if (balance < -1)
+  {
+    if (height(n->right->right) < height(n->right->left)) rotateRight(n->right);  // right-left
+    rotateLeft(n);
+  }
+}
+
+const Whitelist::Node* Whitelist::search(uint32_t id) const
+{
+  const Node* p = root.get();
+  while (p && p->id != id) p = (id < p->id ? p->left : p->right).get();
+  return p;
+}
+
+void Whitelist::inOrder(const Node* n, vector<uint32_t>& out)
+{
+  if (!n) return;
+  inOrder(n->left.get(), out);
+  out.push_back(n->id);
+  inOrder(n->right.get(), out);
+}
+
+vector<uint32_t> Whitelist::sortedIds() const
+{
+  vector<uint32_t> out;
+  inOrder(root.get(), out);
+  return out;
+}
+
+void Whitelist::loadFromDbc(const DbcParser& dbc)
+{
+  root.reset();
+  for (const auto& [id, msg] : dbc.all()) addRule(id, {msg.dlc, msg.cycleTimeMs});
+}
+
+bool Whitelist::validateDlc(uint32_t id, uint8_t dlc) const
+{
+  const Node* n = search(id);
+  return n && n->rule.dlc == dlc;
+}
+
+DetectionResult Whitelist::inspect(const CanFrame& f)
+{
+  const Node* n = search(f.id);
+  if (n && n->rule.dlc == f.dlc) return {};
+
+  ostringstream os;
+  os << "0x" << uppercase << hex << f.id;
+  if (!n)
+    return {true, AttackType::Fuzzing, 0.9, "unknown_id: " + os.str() + " is not in the whitelist"};
+  return {true, AttackType::Fuzzing, 0.8, "invalid_dlc: " + os.str() + " has the wrong DLC"};
+}
