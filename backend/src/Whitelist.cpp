@@ -1,5 +1,5 @@
- Whitelist checks (unknown ID, wrong DLC) on an AVL tree
 #include "Whitelist.h"
+#include "CanFrame.h"
 #include <algorithm>
 #include <sstream>
 using namespace std;
