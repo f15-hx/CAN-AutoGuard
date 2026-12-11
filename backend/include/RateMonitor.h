@@ -1,5 +1,3 @@
-RateMonitor
- · H
 #pragma once
  
 #include "IDetector.h"
