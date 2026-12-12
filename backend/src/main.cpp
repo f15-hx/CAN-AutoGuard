@@ -1,6 +1,6 @@
 
 // Owner: M3 | Main backend application
-
+#include <utility>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -84,7 +84,7 @@ int main()
         make_shared<SignalValidator>(dbc);
 
     auto whitelistDetector =
-        make_shared<Whitelist>(whitelist);
+make_shared<Whitelist>(std::move(whitelist));
 
     // 5. Register detectors
     engine.registerDetector(whitelistDetector);
