@@ -35,13 +35,13 @@ int main()
             std::snprintf(counter, sizeof(counter), "%02X", i & 15);
 
             log << i * 20000
-                << ",0x1A0,8,0000"
+                << ",0x200,8,0000"
                 << counter
                 << "0000000000\n";
         }
 
         // Old counter value is replayed.
-        log << "400000,0x1A0,8,00000A0000000000\n";
+        log << "400000,0x200,8,00000A0000000000\n";
     }
 
     AlertManager alerts;
