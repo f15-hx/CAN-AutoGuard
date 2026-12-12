@@ -104,7 +104,8 @@ bool Server::start()
         return true;
 
     auto svr = make_shared<httplib::Server>();
-
+    svr->set_mount_point("/", "./frontend");
+    svr->set_mount_point("/", "./frontend"); 
     // Health check
     svr->Get("/api/ping",
         [](const httplib::Request&, httplib::Response& res)
