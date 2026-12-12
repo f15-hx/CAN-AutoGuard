@@ -43,3 +43,12 @@ foreach(test_src ${TEST_SOURCES})
     add_test(NAME ${test_name} COMMAND ${test_name})
   endif()
 endforeach()
+
+if(WIN32)
+    target_compile_definitions(canguard_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
+    target_compile_options(canguard_core PUBLIC "SHELL:-include winsock2.h")
+    target_link_libraries(canguard_core PUBLIC ws2_32)
+endif()
+
+set_tests_properties(replay_logs_test test_dbc_parser test_signal_validator
+    PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
