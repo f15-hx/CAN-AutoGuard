@@ -1,23 +1,28 @@
-// Owner: M3 | UDP input
-// Owner: M3 | UDP input (live mode, frames forwarded by BusMaster ForwarderNode)
-// Packet = 20 bytes, little-endian:
-//  [0..3] tick ms  [4..7] CAN id  [8] dlc  [9] flags (bit0 extended, bit1 RTR)  [10..11] reserved  [12..19] data
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#endif
+
 #include "UdpSource.h"
 #include <chrono>
 #include <cstring>
 
 #ifdef _WIN32
-  #include <winsock2.h>
-  #include <ws2tcpip.h>
-  static void closeSock(intptr_t s) { closesocket(static_cast<SOCKET>(s)); }
+static void closeSock(intptr_t s) {
+    closesocket(static_cast<SOCKET>(s));
+}
 #else
-  #include <arpa/inet.h>
-  #include <netinet/in.h>
-  #include <sys/socket.h>
-  #include <sys/time.h>
-  #include <unistd.h>
-  static void closeSock(intptr_t s) { close(static_cast<int>(s)); }
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+static void closeSock(intptr_t s) {
+    close(static_cast<int>(s));
+}
 #endif
+
 using namespace std;
 
 bool UdpSource::start()
