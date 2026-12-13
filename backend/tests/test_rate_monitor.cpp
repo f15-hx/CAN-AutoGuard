@@ -1,119 +1,85 @@
-
-#include <gtest/gtest.h>
-
+// Owner: M4 | RateMonitor tests (plain main(), no GoogleTest needed)
+#include <cstdio>
+#include <cmath>
 #include "CanFrame.h"
 #include "RateMonitor.h"
 
-class RateMonitorTest : public ::testing::Test
-{
-protected:
-    RateMonitor monitor;
+static int failures = 0;
+#define CHECK(x) do { if (!(x)) { std::puts("FAIL: " #x); ++failures; } } while (0)
+#define NEAR(a, b, eps) (std::fabs((a) - (b)) <= (eps))
 
-    CanFrame makeFrame(uint32_t id, uint64_t timestamp)
-    {
-        CanFrame f{};
-        f.id = id;
-        f.dlc = 8;
-        f.timestampUs = timestamp;
-        return f;
+static CanFrame makeFrame(uint32_t id, uint64_t timestamp)
+{
+    CanFrame f{};
+    f.id = id;
+    f.dlc = 8;
+    f.timestampUs = timestamp;
+    return f;
+}
+
+int main()
+{
+    { // CalculatesFrameRate
+        RateMonitor m;
+        m.record(makeFrame(0x100, 0));
+        m.record(makeFrame(0x100, 100000));
+        m.record(makeFrame(0x100, 200000));
+        CHECK(NEAR(m.getRate(0x100), 3.0, 1e-9));
     }
-};
+    { // ReturnsZeroForUnknownId
+        RateMonitor m;
+        CHECK(NEAR(m.getRate(0x200), 0.0, 1e-9));
+    }
+    { // DetectsFlooding
+        RateConfig c; c.windowUs = 1000000; c.maxFpsPerId = 2.0;
+        RateMonitor m(c);
+        m.record(makeFrame(0x100, 0));
+        m.record(makeFrame(0x100, 100000));
+        m.record(makeFrame(0x100, 200000));
+        CHECK(m.isFlooding(0x100));
+    }
+    { // DetectsPeriodViolation
+        RateMonitor m;
+        m.setCycleTime(0x100, 100);
+        m.record(makeFrame(0x100, 0));
+        CHECK(m.isPeriodViolation(makeFrame(0x100, 20000)));
+    }
+    { // DoesNotFlagNormalPeriod
+        RateMonitor m;
+        m.setCycleTime(0x100, 100);
+        m.record(makeFrame(0x100, 0));
+        CHECK(!m.isPeriodViolation(makeFrame(0x100, 100000)));
+    }
+    { // CalculatesBusLoad (47 + 8*8 = 111 bits)
+        RateMonitor m;
+        m.record(makeFrame(0x100, 0));
+        CHECK(NEAR(m.getBusLoad(500000), 0.0222, 0.0001));
+    }
+    { // ReturnsZeroBusLoadForInvalidBitrate
+        RateMonitor m;
+        m.record(makeFrame(0x100, 0));
+        CHECK(NEAR(m.getBusLoad(0), 0.0, 1e-9));
+    }
+    { // ResetClearsMeasurements
+        RateMonitor m;
+        m.record(makeFrame(0x100, 0));
+        m.reset();
+        CHECK(NEAR(m.getRate(0x100), 0.0, 1e-9));
+        CHECK(NEAR(m.getBusLoad(), 0.0, 1e-9));
+    }
+    { // InspectDetectsFlooding
+        RateConfig c; c.maxFpsPerId = 1.0;
+        RateMonitor m(c);
+        m.inspect(makeFrame(0x100, 0));
+        DetectionResult r = m.inspect(makeFrame(0x100, 100000));
+        CHECK(r.suspicious);
+        CHECK(r.type == AttackType::Flooding);
+    }
+    { // InspectReturnsNoAlertForNormalTraffic
+        RateMonitor m;
+        CHECK(!m.inspect(makeFrame(0x100, 0)).suspicious);
+    }
 
-TEST_F(RateMonitorTest, CalculatesFrameRate)
-{
-    monitor.record(makeFrame(0x100, 0));
-    monitor.record(makeFrame(0x100, 100000));
-    monitor.record(makeFrame(0x100, 200000));
-
-    EXPECT_DOUBLE_EQ(monitor.getRate(0x100), 3.0);
+    if (failures == 0) std::puts("OK");
+    return failures ? 1 : 0;
 }
-
-TEST_F(RateMonitorTest, ReturnsZeroForUnknownId)
-{
-    EXPECT_DOUBLE_EQ(monitor.getRate(0x200), 0.0);
-}
-
-TEST_F(RateMonitorTest, DetectsFlooding)
-{
-    RateConfig config;
-    config.windowUs = 1000000;
-    config.maxFpsPerId = 2.0;
-
-    RateMonitor floodingMonitor(config);
-
-    floodingMonitor.record(makeFrame(0x100, 0));
-    floodingMonitor.record(makeFrame(0x100, 100000));
-    floodingMonitor.record(makeFrame(0x100, 200000));
-
-    EXPECT_TRUE(floodingMonitor.isFlooding(0x100));
-}
-
-TEST_F(RateMonitorTest, DetectsPeriodViolation)
-{
-    RateMonitor periodMonitor;
-    periodMonitor.setCycleTime(0x100, 100);
-
-    periodMonitor.record(makeFrame(0x100, 0));
-
-    CanFrame earlyFrame = makeFrame(0x100, 20000);
-    EXPECT_TRUE(periodMonitor.isPeriodViolation(earlyFrame));
-}
-
-TEST_F(RateMonitorTest, DoesNotFlagNormalPeriod)
-{
-    RateMonitor periodMonitor;
-    periodMonitor.setCycleTime(0x100, 100);
-
-    periodMonitor.record(makeFrame(0x100, 0));
-
-    CanFrame normalFrame = makeFrame(0x100, 100000);
-    EXPECT_FALSE(periodMonitor.isPeriodViolation(normalFrame));
-}
-
-TEST_F(RateMonitorTest, CalculatesBusLoad)
-{
-    monitor.record(makeFrame(0x100, 0));
-
-    // One frame contributes 47 + 8*8 = 111 estimated bits.
-    EXPECT_NEAR(monitor.getBusLoad(500000), 0.0222, 0.0001);
-}
-
-TEST_F(RateMonitorTest, ReturnsZeroBusLoadForInvalidBitrate)
-{
-    monitor.record(makeFrame(0x100, 0));
-
-    EXPECT_DOUBLE_EQ(monitor.getBusLoad(0), 0.0);
-}
-
-TEST_F(RateMonitorTest, ResetClearsMeasurements)
-{
-    monitor.record(makeFrame(0x100, 0));
-    monitor.reset();
-
-    EXPECT_DOUBLE_EQ(monitor.getRate(0x100), 0.0);
-    EXPECT_DOUBLE_EQ(monitor.getBusLoad(), 0.0);
-}
-
-TEST_F(RateMonitorTest, InspectDetectsFlooding)
-{
-    RateConfig config;
-    config.maxFpsPerId = 1.0;
-
-    RateMonitor floodingMonitor(config);
-
-    floodingMonitor.inspect(makeFrame(0x100, 0));
-    DetectionResult result =
-        floodingMonitor.inspect(makeFrame(0x100, 100000));
-
-    EXPECT_TRUE(result.suspicious);
-    EXPECT_EQ(result.type, AttackType::Flooding);
-}
-
-TEST_F(RateMonitorTest, InspectReturnsNoAlertForNormalTraffic)
-{
-    DetectionResult result =
-        monitor.inspect(makeFrame(0x100, 0));
-
-    EXPECT_FALSE(result.suspicious);
-}
-
