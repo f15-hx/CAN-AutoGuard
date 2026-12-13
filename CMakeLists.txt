@@ -50,5 +50,8 @@ if(WIN32)
     target_link_libraries(canguard_core PUBLIC ws2_32)
 endif()
 
-set_tests_properties(replay_logs_test test_dbc_parser test_signal_validator
-    PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+foreach(t replay_logs_test test_dbc_parser test_signal_validator)
+  if(TEST ${t})
+    set_tests_properties(${t} PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+  endif()
+endforeach()

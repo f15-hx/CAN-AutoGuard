@@ -1,0 +1,5 @@
+{
+  "inputMode": "log",
+  "logFilePath": "busmaster/logs/normal_traffic.log",
+  "serverPort": 8080
+}
