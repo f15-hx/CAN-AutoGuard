@@ -6,7 +6,7 @@
 
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { std::puts("FAIL: " #x); ++failures; } } while (0)
-#define NEAR(a, b, eps) (std::fabs((a) - (b)) <= (eps))
+#define CLOSE_TO(a, b, eps) (std::fabs((a) - (b)) <= (eps))
 
 static CanFrame makeFrame(uint32_t id, uint64_t timestamp)
 {
@@ -24,11 +24,11 @@ int main()
         m.record(makeFrame(0x100, 0));
         m.record(makeFrame(0x100, 100000));
         m.record(makeFrame(0x100, 200000));
-        CHECK(NEAR(m.getRate(0x100), 3.0, 1e-9));
+        CHECK(CLOSE_TO(m.getRate(0x100), 3.0, 1e-9));
     }
     { // ReturnsZeroForUnknownId
         RateMonitor m;
-        CHECK(NEAR(m.getRate(0x200), 0.0, 1e-9));
+        CHECK(CLOSE_TO(m.getRate(0x200), 0.0, 1e-9));
     }
     { // DetectsFlooding
         RateConfig c; c.windowUs = 1000000; c.maxFpsPerId = 2.0;
@@ -53,19 +53,19 @@ int main()
     { // CalculatesBusLoad (47 + 8*8 = 111 bits)
         RateMonitor m;
         m.record(makeFrame(0x100, 0));
-        CHECK(NEAR(m.getBusLoad(500000), 0.0222, 0.0001));
+        CHECK(CLOSE_TO(m.getBusLoad(500000), 0.0222, 0.0001));
     }
     { // ReturnsZeroBusLoadForInvalidBitrate
         RateMonitor m;
         m.record(makeFrame(0x100, 0));
-        CHECK(NEAR(m.getBusLoad(0), 0.0, 1e-9));
+        CHECK(CLOSE_TO(m.getBusLoad(0), 0.0, 1e-9));
     }
     { // ResetClearsMeasurements
         RateMonitor m;
         m.record(makeFrame(0x100, 0));
         m.reset();
-        CHECK(NEAR(m.getRate(0x100), 0.0, 1e-9));
-        CHECK(NEAR(m.getBusLoad(), 0.0, 1e-9));
+        CHECK(CLOSE_TO(m.getRate(0x100), 0.0, 1e-9));
+        CHECK(CLOSE_TO(m.getBusLoad(), 0.0, 1e-9));
     }
     { // InspectDetectsFlooding
         RateConfig c; c.maxFpsPerId = 1.0;
