@@ -28,5 +28,7 @@ public:
 private:
     const DbcParser& dbc_;
     std::unordered_map<std::string, double> maxDelta_;
-    std::unordered_map<std::string, double> last_;   // latest value per signal
+    std::unordered_map<std::string, double> last_;   // last ACCEPTED value per signal
+    std::unordered_map<std::string, int> strikes_;   // consecutive anomalies per signal
+    static const int kResyncAfter = 8;               // accept a new level after this many anomalies in a row
 };

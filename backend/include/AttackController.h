@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <ctime>
 #include <cstdint>
 #include <mutex>
 #include <vector>
@@ -60,7 +61,7 @@ class AttackController
   thread worker;
   Stack<AttackRun> runs;
   int nextRunId = 1;
-  int cmdSeq = 0;
+  int cmdSeq = static_cast<int>(time(nullptr) & 0x3FFFFFFF);   // unique across restarts: AttackerNode ignores a repeated command line
   mutable mutex m;
   bool writeCommand(const string& line);
   void joinWorker();

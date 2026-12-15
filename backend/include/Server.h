@@ -15,6 +15,7 @@
 #include "DetectionEngine.h"
 
 #include <atomic>
+#include <functional>
 #include <string>
 #include <thread>
 
@@ -28,10 +29,14 @@ class Server
     uint16_t Port;
     atomic<bool> running{false};
     thread worker;
+    function<void(httplib::Server&)> registrar;   // adds the real /api routes (see Routes.h)
 
 public:
     Server(DetectionEngine& engine, AlertManager& alerts, uint16_t port = 8080)
         : Engine(engine), Alerts(alerts), Port(port) {}
+
+    // Call before start(). Without it only /api/ping, /api/stats and /api/alerts exist.
+    void setRouteRegistrar(function<void(httplib::Server&)> r) { registrar = move(r); }
 
     bool start();
     void stop();

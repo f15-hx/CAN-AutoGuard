@@ -26,13 +26,13 @@ SignalValidator::SignalValidator(const DbcParser& dbc) : dbc_(dbc) {
 }
 
 void SignalValidator::setMaxDelta(const std::string& s, double d) { maxDelta_[s] = d; }
-void SignalValidator::reset() { last_.clear(); }
+void SignalValidator::reset() { last_.clear(); strikes_.clear(); }
 
 DetectionResult SignalValidator::checkRange(const SignalDef& sig, double value) const {
     DetectionResult r;
     if (value < sig.minVal || value > sig.maxVal) {
         std::ostringstream o;
-        o << sig.name << " = " << value << " outside [" << sig.minVal << ", " << sig.maxVal << "]";
+        o << "signal_range: " << sig.name << " = " << value << " outside [" << sig.minVal << ", " << sig.maxVal << "]";
         r = makeResult(0.9, o.str());
     }
     return r;
@@ -46,7 +46,7 @@ DetectionResult SignalValidator::checkRateOfChange(const std::string& signal, do
     double delta = std::fabs(value - prev->second);
     if (delta > lim->second) {
         std::ostringstream o;
-        o << signal << " jumped " << prev->second << " -> " << value
+        o << "signal_rate_of_change: " << signal << " jumped " << prev->second << " -> " << value
           << " (limit " << lim->second << " per frame)";
         r = makeResult(0.75, o.str());
     }
@@ -57,11 +57,11 @@ DetectionResult SignalValidator::checkCrossSignal() const {
     DetectionResult r;
     auto speed = last_.find("Speed"), rpm = last_.find("EngineRPM");
     if (speed != last_.end() && rpm != last_.end() && speed->second > 5.0 && rpm->second < 300.0)
-        return makeResult(0.6, "Vehicle moving but engine RPM near zero");
+        return makeResult(0.6, "signal_cross_check: vehicle moving but engine RPM near zero");
     auto pressed = last_.find("BrakePressed"), press = last_.find("BrakePressure");
     if (pressed != last_.end() && press != last_.end() &&
         pressed->second >= 1.0 && press->second <= 0.0)
-        r = makeResult(0.6, "Brake pressed but pressure is zero");
+        r = makeResult(0.6, "signal_cross_check: brake pressed but pressure is zero");
     return r;
 }
 
@@ -73,13 +73,20 @@ DetectionResult SignalValidator::inspect(const CanFrame& f) {
     std::map<std::string, double> vals = dbc_.decode(f);
     if (vals.empty()) return best;
 
-    for (const SignalDef& s : msg->signals) {        // range + rate-of-change (before updating history)
+    // Range + rate-of-change. A flagged value is NOT stored as the new reference, so an injected
+    // frame does not make the next real frame look like a jump. If a signal stays abnormal for
+    // kResyncAfter frames in a row, the new level is accepted as the real one.
+    for (const SignalDef& s : msg->signals) {
         auto it = vals.find(s.name);
         if (it == vals.end()) continue;
-        keepWorst(best, checkRange(s, it->second));
-        keepWorst(best, checkRateOfChange(s.name, it->second));
+        DetectionResult range = checkRange(s, it->second);
+        DetectionResult rate = checkRateOfChange(s.name, it->second);
+        keepWorst(best, range);
+        keepWorst(best, rate);
+        int& strikes = strikes_[s.name];
+        if (!range.suspicious && !rate.suspicious) { last_[s.name] = it->second; strikes = 0; }
+        else if (++strikes >= kResyncAfter)         { last_[s.name] = it->second; strikes = 0; }
     }
-    for (const auto& kv : vals) last_[kv.first] = kv.second;
     keepWorst(best, checkCrossSignal());
     return best;
 }

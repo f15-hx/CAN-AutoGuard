@@ -353,3 +353,21 @@ input,select{
     grid-template-columns:1fr 1fr;
   }
 }
+
+/* Live traffic page (M1) */
+.traffic-page{display:flex;flex-direction:column;gap:16px;}
+.filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px;}
+.filter-bar label{display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:14px;}
+.filter-bar input[type=text]{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 10px;width:120px;}
+.filter-status{margin-left:auto;font-size:13px;color:var(--text-muted);}
+.frame-table-scroll{max-height:420px;overflow:auto;}
+.frame-row{cursor:pointer;}
+.frame-row:hover{background:var(--surface-2);}
+.frame-flagged{background:rgba(255,93,103,.12);}
+.frame-flagged td:first-child{box-shadow:inset 3px 0 0 var(--danger);}
+.frame-selected{outline:1px solid var(--primary);outline-offset:-1px;}
+.mono{font-family:Consolas,'Courier New',monospace;}
+.frame-detail dl{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:0 0 12px;}
+.frame-detail dt{color:var(--text-muted);}
+.frame-detail dd{margin:0;}
+.frame-alerts{margin:0;padding-left:18px;}

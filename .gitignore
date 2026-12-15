@@ -11,3 +11,4 @@ busmaster/nodes/*.dll
 busmaster/nodes/*.o
 busmaster/nodes/*.def
 busmaster/nodes/*make
+/logs/
