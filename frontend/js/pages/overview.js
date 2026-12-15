@@ -60,12 +60,12 @@ export function initOverviewCharts(){
     try{
       const s=await get("/stats");
       if(!canvas.isConnected)return;
-      set("live-frames",s.framesProcessed);
-      set("live-alerts",s.alerts);
+      set("live-frames",s.framesTotal);
+      set("live-alerts",s.alertsTotal);
       set("live-status","Live");
       chart.data.labels.push(new Date().toLocaleTimeString());
-      chart.data.datasets[0].data.push(previous===null?0:s.framesProcessed-previous);
-      previous=s.framesProcessed;
+      chart.data.datasets[0].data.push(previous===null?0:s.framesTotal-previous);
+      previous=s.framesTotal;
       if(chart.data.labels.length>20){
         chart.data.labels.shift();
         chart.data.datasets[0].data.shift();

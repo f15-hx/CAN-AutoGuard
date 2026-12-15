@@ -59,7 +59,7 @@ function renderRows(){
       <td>${hex(a.canId)}</td>
       <td>${cap(a.category)}</td>
       <td>${safe(a.message)}</td>
-      <td>${a.count}</td>
+      <td>${(a.details&&a.details.count)||1}</td>
     </tr>`).join(""):`<tr><td colspan="6" class="empty-state">No alerts to show.</td></tr>`;
 }
 
