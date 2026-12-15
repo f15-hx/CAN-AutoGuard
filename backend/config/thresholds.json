@@ -1,1 +1,5 @@
-{}
+{
+  "rate": { "periodTolerancePct": 50, "floodFramesPerSec": 300, "busLoadWarnPct": 70 },
+  "replay": { "hashWindowFrames": 2000, "counterCheck": true },
+  "signal": { "maxRateOfChangePerSec": 80 }
+}

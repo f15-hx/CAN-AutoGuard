@@ -1,5 +1,13 @@
 {
-  "inputMode": "log",
-  "logFilePath": "busmaster/logs/normal_traffic.log",
-  "serverPort": 8080
+  "inputMode": "udp",
+  "udpPort": 9000,
+  "serverPort": 8080,
+  "dbcPath": "busmaster/dbc/vehicle.dbc",
+  "logDir": "logs",
+  "logFilePath": "busmaster/logs/attack_spoof.log",
+  "maxFpsPerId": 300,
+  "periodTolerance": 0.5,
+  "replayWindowUs": 10000000,
+  "blockThreshold": 0.8,
+  "ipsMode": false
 }

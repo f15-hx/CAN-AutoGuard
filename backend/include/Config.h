@@ -7,11 +7,11 @@ using namespace std;
 
 struct Config 
 {
-  string dbcPath = "vehicle.dbc";
+  string dbcPath = "busmaster/dbc/vehicle.dbc";
   string logDir = "logs";
-  string inputMode = "log";
+  string inputMode = "udp";
   string logFilePath = "";
-  uint16_t udpPort = 5000;
+  uint16_t udpPort = 9000;
   uint16_t serverPort = 8080;
   size_t ringBufferSize = 1024;
   int bitrate = 500000;

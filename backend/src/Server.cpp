@@ -4,7 +4,9 @@
 #include "Server.h"
 #include "json.hpp"
 
+#include <chrono>
 #include <iomanip>
+#include <thread>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -105,7 +107,6 @@ bool Server::start()
 
     auto svr = make_shared<httplib::Server>();
     svr->set_mount_point("/", "./frontend");
-    svr->set_mount_point("/", "./frontend"); 
     // Health check
     svr->Get("/api/ping",
         [](const httplib::Request&, httplib::Response& res)
@@ -116,8 +117,14 @@ bool Server::start()
         );
     });
 
+    // The full API (frames, alerts, attack, settings, stats) is registered by main.cpp.
+    // The two minimal routes below are only a fallback when no registrar was set; they must
+    // not be registered together with the full routes because the first match wins.
+    if (registrar)
+        registrar(*svr);
+
     // Detection engine statistics
-    svr->Get("/api/stats",
+    if (!registrar) svr->Get("/api/stats",
         [this](const httplib::Request&, httplib::Response& res)
     {
         EngineStats stats = Engine.stats();
@@ -134,7 +141,7 @@ bool Server::start()
     });
 
     // Alert history
-    svr->Get("/api/alerts",
+    if (!registrar) svr->Get("/api/alerts",
         [this](const httplib::Request&, httplib::Response& res)
     {
         vector<Alert> alerts =
@@ -165,6 +172,11 @@ bool Server::start()
         svr->listen_after_bind();
         running = false;
     });
+
+    // stop() called before the server loop is up would do nothing and then hang on join():
+    // wait until the loop is really running.
+    for (int i = 0; i < 200 && !svr->is_running(); ++i)
+        this_thread::sleep_for(chrono::milliseconds(10));
 
     return true;
 }

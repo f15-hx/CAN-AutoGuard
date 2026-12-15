@@ -86,6 +86,22 @@ int main(int argc, char** argv) {
         CHECK(r.suspicious);
         CHECK(r.reason.find("jumped") != std::string::npos);
     }
+    {   // injected frame between real ones: only the injected frame is flagged, and alert text follows "rule: text"
+        SignalValidator sv(dbc);
+        CHECK(!sv.inspect(makeFrame(0x200, {0x70, 0x17, 0, 0})).suspicious);       // real 60.0
+        DetectionResult spoof = sv.inspect(makeFrame(0x200, {0x20, 0x4E, 1, 0}));  // fake 200
+        CHECK(spoof.suspicious && spoof.reason.rfind("signal_rate_of_change: ", 0) == 0);
+        CHECK(!sv.inspect(makeFrame(0x200, {0x7A, 0x17, 2, 0})).suspicious);       // real 60.1 again: not flagged
+        DetectionResult big = sv.inspect(makeFrame(0x200, {0x9C, 0x63, 3, 0}));    // fake 253.4
+        CHECK(big.suspicious && big.reason.rfind("signal_range: ", 0) == 0);
+    }
+    {   // a level that persists is accepted after kResyncAfter frames (real change, not an injection)
+        SignalValidator sv(dbc);
+        sv.inspect(makeFrame(0x200, {0x70, 0x17, 0, 0}));                          // 60
+        int flagged = 0;
+        for (int i = 0; i < 12; ++i) flagged += sv.inspect(makeFrame(0x200, {0x20, 0x4E, (uint8_t)(i & 15), 0})).suspicious;
+        CHECK(flagged == 8);                                                        // 8 alerts, then 200 is the new normal
+    }
     {   // first frame has no history -> no rate-of-change alert
         SignalValidator sv(dbc);
         CHECK(!sv.inspect(makeFrame(0x200, {0x20, 0x4E, 0, 0})).suspicious);        // 200 km/h, in range
