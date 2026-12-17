@@ -1,100 +1,65 @@
 import {renderStatCard} from "../components/StatCard.js";
 import {renderLineChart,renderBarChart} from "../components/Charts.js";
+import {get} from "../api.js";
+
+let timer;
 
 export function renderAnalytics(){
-  const stats=[
-    {title:"Frames Analyzed",value:"12,480",subtitle:"Demo data",icon:"◈"},
-    {title:"Detection Rate",value:"96.8%",subtitle:"Demo metric",icon:"◎"},
-    {title:"Suspicious Frames",value:"24",subtitle:"Demo data",icon:"⚠"},
-    {title:"Average Frame Rate",value:"52/s",subtitle:"Demo metric",icon:"↗"}
-  ];
-
   return `
     <div class="overview-page">
       <div class="overview-welcome">
-        <div>
-          <h2>Security Analytics</h2>
-          <p>Network activity statistics and security insights.</p>
-        </div>
-        <span class="badge badge-info">Demo Analytics</span>
+        <div><h2>Security Analytics</h2><p>Last 60 seconds of bus activity.</p></div>
+        <span class="badge badge-info" id="analytics-state">Connecting</span>
       </div>
-
-      <div class="stats-grid">
-        ${stats.map(stat=>renderStatCard(stat.title,stat.value,stat.subtitle,stat.icon)).join("")}
-      </div>
-
+      <div class="stats-grid" id="analytics-stats"></div>
       <div class="overview-grid">
-        ${renderLineChart("analytics-traffic-chart","CAN Traffic Trend")}
-        ${renderBarChart("analytics-alert-chart","Alert Distribution")}
+        ${renderLineChart("analytics-traffic-chart","Bus Load (%)")}
+        ${renderBarChart("analytics-alert-chart","Alerts by Severity")}
       </div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <h3 class="card-title">Analytics Summary</h3>
-        </div>
-        <div class="panel-body">
-          <div class="empty-state">
-            Analytics are currently displaying sample data.
-            Real statistics will be available after backend integration.
-          </div>
-        </div>
-      </div>
+      ${renderLineChart("analytics-rate-chart","New Alerts per Second")}
     </div>
   `;
 }
 
 export function initAnalyticsCharts(){
-  const traffic=document.getElementById("analytics-traffic-chart");
-  const alerts=document.getElementById("analytics-alert-chart");
+  clearTimeout(timer);
+  const state=document.getElementById("analytics-state");
+  const make=(id,type,color)=>window.Chart?new window.Chart(document.getElementById(id),{
+    type,
+    data:{labels:[],datasets:[{data:[],borderColor:color,backgroundColor:color}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}
+  }):null;
+  const load=make("analytics-traffic-chart","line","#38d996");
+  const severity=make("analytics-alert-chart","bar","#f08c46");
+  const rate=make("analytics-rate-chart","line","#ef5350");
+  const fill=(chart,labels,data)=>{
+    if(!chart)return;
+    chart.data.labels=labels;
+    chart.data.datasets[0].data=data;
+    chart.update();
+  };
 
-  if(!window.Chart)return;
-
-  if(traffic){
-    new window.Chart(traffic,{
-      type:"line",
-      data:{
-        labels:["10:00","10:05","10:10","10:15","10:20","10:25"],
-        datasets:[{
-          label:"Frames per second",
-          data:[35,48,42,60,52,68],
-          borderColor:"#38d996",
-          backgroundColor:"rgba(56,217,150,0.12)",
-          fill:true,
-          tension:0.3
-        }]
-      },
-      options:{
-        responsive:true,
-        maintainAspectRatio:false,
-        plugins:{legend:{display:true}},
-        scales:{
-          y:{beginAtZero:true},
-          x:{grid:{display:false}}
-        }
-      }
-    });
+  async function refresh(){
+    try{
+      const [s,t]=await Promise.all([get("/stats"),get("/stats/timeseries?windowSec=60")]);
+      if(!state.isConnected)return;
+      state.textContent="Live";
+      document.getElementById("analytics-stats").innerHTML=
+        renderStatCard("Frames Analyzed",s.framesTotal,"Since start","◈")+
+        renderStatCard("Frame Rate",`${s.framesPerSec}/s`,"Last full second","↗")+
+        renderStatCard("Bus Load",`${s.busLoadPct.toFixed(1)}%`,"Last full second","◎")+
+        renderStatCard("Alerts",s.alertsTotal,"Since start","⚠");
+      const points=t.points.slice(0,-1);
+      const labels=points.map(p=>`${p.tUs/1e6}s`);
+      fill(load,labels,points.map(p=>p.busLoadPct));
+      fill(rate,labels,points.map(p=>p.alerts));
+      const levels=["low","medium","high","critical"];
+      fill(severity,levels,levels.map(l=>s.alertsBySeverity[l]));
+    }catch{
+      if(state.isConnected)state.textContent="Offline";
+    }
+    if(state.isConnected)timer=setTimeout(refresh,1000);
   }
-
-  if(alerts){
-    new window.Chart(alerts,{
-      type:"bar",
-      data:{
-        labels:["Low","Medium","High","Critical"],
-        datasets:[{
-          label:"Alerts",
-          data:[12,7,4,1],
-          backgroundColor:["#38d996","#f5c542","#f08c46","#ef5350"]
-        }]
-      },
-      options:{
-        responsive:true,
-        maintainAspectRatio:false,
-        plugins:{legend:{display:false}},
-        scales:{
-          y:{beginAtZero:true},
-          x:{grid:{display:false}}
-        }
-      }
-    });
-  }
+  refresh();
 }

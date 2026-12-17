@@ -1,1 +1,2 @@
 # Owner: M2 | Trigger file for AttackerNode
+6,replay,768,255,100,5,1,2,5

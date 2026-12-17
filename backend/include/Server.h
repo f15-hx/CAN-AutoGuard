@@ -15,6 +15,7 @@
 #include "DetectionEngine.h"
 
 #include <atomic>
+#include <functional>
 #include <string>
 #include <thread>
 
@@ -30,6 +31,8 @@ class Server
     thread worker;
 
 public:
+    function<void(httplib::Server&)> extraRoutes;
+
     Server(DetectionEngine& engine, AlertManager& alerts, uint16_t port = 8080)
         : Engine(engine), Alerts(alerts), Port(port) {}
 
