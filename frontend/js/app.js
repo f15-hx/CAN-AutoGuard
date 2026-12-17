@@ -4,6 +4,8 @@ import {renderTopBar} from "./components/TopBar.js";
 import {renderOverview,initOverviewCharts} from "./pages/overview.js";
 import {renderAnalytics,initAnalyticsCharts} from "./pages/analytics.js";
 import {renderAlerts,initAlertsCharts} from "./pages/alerts.js";
+import {renderTraffic,initTraffic} from "./pages/traffic.js";
+import {renderAttackLab,initAttackLab} from "./pages/attacklab.js";
 import {renderSettings,initSettings} from "./pages/settings.js";
 
 const pages={
@@ -33,6 +35,12 @@ function renderApp(){
   }else if(pageId==="alerts"){
     content.innerHTML=renderAlerts();
     initAlertsCharts();
+  }else if(pageId==="traffic"){
+    content.innerHTML=renderTraffic();
+    initTraffic();
+  }else if(pageId==="attacklab"){
+    content.innerHTML=renderAttackLab();
+    initAttackLab();
   }else if(pageId==="settings"){
     content.innerHTML=renderSettings();
     initSettings();

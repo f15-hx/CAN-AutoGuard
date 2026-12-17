@@ -5,36 +5,34 @@ import {renderLineChart} from "../components/Charts.js";
 import {get} from "../api.js";
 
 let timer;
+const safe=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 
 export function renderOverview(){
   const stats=[
-    {title:"Total Frames",value:'<span id="live-frames">0</span>',subtitle:"CAN frames received",icon:"◈"},
-    {title:"Security Alerts",value:'<span id="live-alerts">0</span>',subtitle:"Alerts detected",icon:"⚠"},
-    {title:"Active ECUs",value:"0",subtitle:"Connected ECUs",icon:"⌘"},
-    {title:"System Status",value:'<span id="live-status">Ready</span>',subtitle:"Backend connection",icon:"●"}
+    ["Total Frames","live-frames","CAN frames received","◈"],
+    ["Security Alerts","live-alerts","Alerts detected","⚠"],
+    ["Active ECUs","live-ecus","Currently sending","⌘"],
+    ["System Status","live-status","Backend connection","●"]
   ];
   return `
     <div class="overview-page">
       <div class="overview-welcome">
-        <div>
-          <h2>Security Overview</h2>
-          <p>Monitor vehicle network activity and security health.</p>
-        </div>
+        <div><h2>Security Overview</h2><p>Monitor vehicle network activity and security health.</p></div>
         <span class="badge badge-info">Simulation Dashboard</span>
       </div>
       <div class="stats-grid">
-        ${stats.map(s=>renderStatCard(s.title,s.value,s.subtitle,s.icon)).join("")}
+        ${stats.map(([t,id,sub,icon])=>renderStatCard(t,`<span id="${id}">0</span>`,sub,icon)).join("")}
       </div>
       <div class="overview-grid">
         ${renderLineChart("traffic-chart","CAN Traffic Overview")}
         <div class="panel">
           <div class="panel-header"><h3 class="card-title">ECU Health</h3></div>
-          <div class="panel-body">${renderEcuHealthGrid([])}</div>
+          <div class="panel-body" id="live-ecu-grid">${renderEcuHealthGrid([])}</div>
         </div>
       </div>
       <div class="panel overview-alerts">
         <div class="panel-header"><h3 class="card-title">Recent Security Alerts</h3></div>
-        <div class="panel-body">${renderAlertTable([])}</div>
+        <div class="panel-body" id="live-alert-table">${renderAlertTable([])}</div>
       </div>
     </div>
   `;
@@ -43,36 +41,45 @@ export function renderOverview(){
 export function initOverviewCharts(){
   clearInterval(timer);
   const canvas=document.getElementById("traffic-chart");
-  if(!canvas||!window.Chart)return;
-  const chart=new window.Chart(canvas,{
+  if(!canvas)return;
+  const chart=window.Chart?new window.Chart(canvas,{
     type:"line",
     data:{labels:[],datasets:[{label:"Frames per second",data:[],borderColor:"#38d996",tension:0.3}]},
-    options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true}}}
-  });
+    options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{y:{beginAtZero:true}}}
+  }):null;
   const set=(id,value)=>{
     const el=document.getElementById(id);
     if(el)el.textContent=value;
   };
-  let previous=null;
 
-  timer=setInterval(async()=>{
-    if(!canvas.isConnected){clearInterval(timer);return;}
+  async function refresh(){
     try{
-      const s=await get("/stats");
+      const [s,e,a,t]=await Promise.all([
+        get("/stats"),get("/ecus"),get("/alerts?limit=5"),get("/stats/timeseries?windowSec=60")
+      ]);
       if(!canvas.isConnected)return;
-      set("live-frames",s.framesProcessed);
-      set("live-alerts",s.alerts);
+      set("live-frames",s.framesTotal);
+      set("live-alerts",s.alertsTotal);
+      set("live-ecus",e.items.filter(x=>x.status!=="offline").length);
       set("live-status","Live");
-      chart.data.labels.push(new Date().toLocaleTimeString());
-      chart.data.datasets[0].data.push(previous===null?0:s.framesProcessed-previous);
-      previous=s.framesProcessed;
-      if(chart.data.labels.length>20){
-        chart.data.labels.shift();
-        chart.data.datasets[0].data.shift();
+      document.getElementById("live-ecu-grid").innerHTML=renderEcuHealthGrid(e.items.map(x=>({
+        name:x.name,status:x.status,rate:x.framesPerSec,
+        lastSeen:x.lastSeenUs===null?null:`${(x.lastSeenUs/1e6).toFixed(1)} s`
+      })));
+      document.getElementById("live-alert-table").innerHTML=renderAlertTable(a.items.map(x=>({
+        time:`${(x.timestampUs/1e6).toFixed(2)} s`,severity:x.severity,ecu:x.idHex,
+        type:x.category,description:safe(x.message)
+      })));
+      if(chart){
+        const points=t.points.slice(0,-1);   // last second is still filling
+        chart.data.labels=points.map(p=>`${p.tUs/1e6}s`);
+        chart.data.datasets[0].data=points.map(p=>p.frames);
+        chart.update();
       }
-      chart.update();
     }catch{
-      set("live-status","Offline");
+      if(canvas.isConnected)set("live-status","Offline");
     }
-  },1000);
+    if(canvas.isConnected)timer=setTimeout(refresh,1000);
+  }
+  refresh();
 }

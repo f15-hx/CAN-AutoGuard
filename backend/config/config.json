@@ -1,0 +1,5 @@
+{
+  "inputMode": "log",
+  "logFilePath": "busmaster/logs/attack_spoof.log",
+  "serverPort": 8080
+}

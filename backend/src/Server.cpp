@@ -154,6 +154,9 @@ bool Server::start()
         res.set_content(result.dump(), "application/json");
     });
 
+    if (extraRoutes)
+        extraRoutes(*svr);
+
     if (!svr->bind_to_port("0.0.0.0", Port))
         return false;
 

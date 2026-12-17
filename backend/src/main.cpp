@@ -1,188 +1,177 @@
+#include "Routes.h"   // must stay first (httplib before "using namespace std" headers)
 
-// Owner: M3 | Main backend application
-#include <utility>
-#include <atomic>
-#include <chrono>
 #include <csignal>
 #include <iostream>
 #include <memory>
 #include <thread>
 
-#include "AlertManager.h"
-#include "AttackController.h"
-#include "Config.h"
-#include "DbcParser.h"
-#include "DetectionEngine.h"
 #include "LogFileSource.h"
 #include "Logger.h"
 #include "RateMonitor.h"
 #include "ReplayDetector.h"
-#include "Server.h"
 #include "SignalValidator.h"
 #include "UdpSource.h"
-#include "Whitelist.h"
-
-using namespace std;
 
 static atomic<bool> running{true};
+static void handleShutdown(int) { running = false; }
 
-static void handleShutdown(int)
+static long long wallMs()
 {
-    running = false;
+    return chrono::duration_cast<chrono::milliseconds>(
+        chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-int main()
+int main(int argc, char** argv)
 {
     signal(SIGINT, handleShutdown);
     signal(SIGTERM, handleShutdown);
 
-    cout << "=================================\n";
-    cout << "       CAN GUARD BACKEND\n";
-    cout << "=================================\n";
-
-    // 1. Load configuration
     Config config = Config::load("backend/config/config.json");
+    if (config.udpPort == 5000) config.udpPort = 9000;   // ForwarderNode sends to 9000
 
-    // 2. Load DBC database
     DbcParser dbc;
-
     if (!dbc.load("busmaster/dbc/vehicle.dbc"))
     {
-        cerr << "ERROR: Could not load vehicle.dbc\n";
+        cerr << "ERROR: Could not load vehicle.dbc (run from the repo root)\n";
         return 1;
     }
 
-    cout << "DBC loaded: " << dbc.all().size()
-         << " messages\n";
-
-    // 3. Initialize alert manager and detection engine
     AlertManager alerts;
     DetectionEngine engine(alerts);
-
     engine.setBlockThreshold(config.blockThreshold);
+    engine.setMode(config.ipsMode ? Mode::IPS : Mode::IDS);
 
-    if (config.ipsMode)
-        engine.setMode(Mode::IPS);
-    else
-        engine.setMode(Mode::IDS);
+    auto whitelist = make_shared<Whitelist>();           // shared with the settings API
+    auto validator = make_shared<SignalValidator>(dbc);
+    auto rate = make_shared<RateMonitor>();
+    auto replay = make_shared<ReplayDetector>(15'000'000);   // attack replays data ~7-12 s old
+    for (const auto& [id, msg] : dbc.all()) rate->setCycleTime(id, msg.cycleTimeMs);
 
-    // 4. Initialize detectors
-    Whitelist whitelist;
-    whitelist.loadFromDbc(dbc);
+    engine.registerDetector(whitelist);
+    engine.registerDetector(validator);
+    engine.registerDetector(rate);
+    engine.registerDetector(replay);
 
-    RateConfig rateConfig;
-    rateConfig.maxFpsPerId = config.maxFpsPerId;
-    rateConfig.periodTolerance = config.periodTolerance;
-
-    auto rateMonitor =
-        make_shared<RateMonitor>(rateConfig);
-
-    auto replayDetector =
-        make_shared<ReplayDetector>(config.replayWindowUs);
-
-    auto signalValidator =
-        make_shared<SignalValidator>(dbc);
-
-    auto whitelistDetector =
-make_shared<Whitelist>(std::move(whitelist));
-
-    // 5. Register detectors
-    engine.registerDetector(whitelistDetector);
-    engine.registerDetector(signalValidator);
-    engine.registerDetector(rateMonitor);
-    engine.registerDetector(replayDetector);
-
-    cout << "Detection modules registered\n";
-
-    // 6. Initialize logger
     Logger logger(config.logDir);
+    alerts.subscribe([&](const Alert& a) { logger.logAlert(a); });
 
-    // 7. Initialize attack controller
-    AttackController attack(
-        "busmaster/attack_commands/command.txt"
-    );
+    AttackController attack("busmaster/attack_commands/command.txt");
+    RouteContext ctx(engine, alerts, attack, dbc, *whitelist, config);
 
-    // 8. Start HTTP server
-    Server server(engine, alerts, config.serverPort);
+    // ---- frame source (can be swapped at runtime) ----
+    mutex sourceMutex;
+    unique_ptr<FrameSource> source;
+    atomic<long long> lastFrameMs{0};
+    string replayFile;
+    // The three below are guarded by ctx.engineMutex
+    bool restart = false;
+    uint64_t offset = 0, lastStamp = 0;
 
-    if (!server.start())
+    auto onFrame = [&](const CanFrame& raw)
     {
-        cerr << "ERROR: HTTP server could not start\n";
+        lastFrameMs = wallMs();
+        lock_guard<mutex> lk(ctx.engineMutex);
+        CanFrame f = raw;
+        // Keep time moving forward when a log restarts or the source changes
+        if (restart || f.timestampUs + offset < lastStamp)
+        {
+            offset = lastStamp + 20000;
+            restart = false;
+            validator->reset();
+            rate->reset();
+            replay->reset();
+        }
+        f.timestampUs += offset;
+        lastStamp = f.timestampUs;
+
+        uint64_t before = engine.stats().alerts;
+        bool allowed = engine.processFrame(f);
+        string status = !allowed ? "blocked" : engine.stats().alerts > before ? "flagged" : "ok";
+        ctx.frames.add(f, status);
+        logger.logFrame(f, status);
+    };
+
+    auto startSource = [&](const string& mode, const string& file) -> bool
+    {
+        lock_guard<mutex> guard(sourceMutex);
+        if (source) source->stop();      // not under engineMutex: stop() joins the thread
+        {
+            lock_guard<mutex> lk(ctx.engineMutex);
+            restart = lastStamp > 0;
+            offset = 0;
+        }
+        replayFile = mode == "replay" ? file : "";
+        if (mode == "replay") source = make_unique<LogFileSource>(file, false, 1.0);
+        else source = make_unique<UdpSource>(config.udpPort);
+        source->onFrame(onFrame);
+        lastFrameMs = wallMs();
+        return source->start();
+    };
+    ctx.switchSource = startSource;
+
+    ctx.applyThresholds = [&](const json& t)     // caller already holds engineMutex
+    {
+        RateConfig rc;
+        rc.maxFpsPerId = t["rate"]["floodFramesPerSec"].get<double>();
+        rc.periodTolerance = t["rate"]["periodTolerancePct"].get<double>() / 100.0;
+        rate->setConfig(rc);
+    };
+
+    // ---- HTTP server: dashboard + full API ----
+    httplib::Server svr;
+    if (!svr.set_mount_point("/", "./frontend"))
+        cerr << "WARNING: ./frontend not found (run from the repo root)\n";
+    registerSettingsRoutes(svr, ctx);    // also loads thresholds and whitelist
+    registerAlertRoutes(svr, ctx);
+    registerAttackRoutes(svr, ctx);
+    registerFrameRoutes(svr, ctx);
+    registerStatsRoutes(svr, ctx);
+
+    if (!svr.bind_to_port("0.0.0.0", config.serverPort))
+    {
+        cerr << "ERROR: port " << config.serverPort << " is busy (old canguard or mock_server?)\n";
         return 1;
     }
+    thread web([&] { svr.listen_after_bind(); });
 
-    cout << "HTTP server started on port "
-         << config.serverPort << "\n";
-
-    // 9. Initialize CAN frame source
-    unique_ptr<FrameSource> source;
-
-    if (config.inputMode == "udp")
+    string mode = "live", file;
+    if (argc > 1) { mode = "replay"; file = ctx.logsDir + "/" + argv[1]; }
     {
-        source = make_unique<UdpSource>(config.udpPort);
-        cout << "Input mode: UDP\n";
+        lock_guard<mutex> lk(ctx.engineMutex);
+        ctx.sourceMode = mode;
+        if (mode == "replay") config.logFilePath = file;
+    }
+
+    int exitCode = 0;
+    if (!startSource(mode, file))
+    {
+        cerr << "ERROR: could not start " << (mode == "live" ? "UDP input" : file) << "\n";
+        running = false;
+        exitCode = 1;
     }
     else
     {
-        if (config.logFilePath.empty())
-        {
-            cerr << "ERROR: No log file configured\n";
-            server.stop();
-            return 1;
-        }
-
-        source = make_unique<LogFileSource>(
-            config.logFilePath,
-            false,
-            1.0
-        );
-
-        cout << "Input mode: Log replay\n";
+        cout << "Dashboard: http://localhost:" << config.serverPort << "\n"
+             << "Input: " << (mode == "live" ? "UDP port " + to_string(config.udpPort) : file) << "\n";
     }
 
-    // 10. Process every received CAN frame
-    source->onFrame([&](const CanFrame& frame)
-    {
-        bool allowed = engine.processFrame(frame);
-
-        string status = allowed ? "ok" : "blocked";
-
-        logger.logFrame(frame, status);
-
-        cout << "CAN ID: 0x"
-             << hex << uppercase << frame.id
-             << dec
-             << " | DLC: " << int(frame.dlc)
-             << " | " << status << "\n";
-    });
-
-    // 11. Start input source
-    if (!source->start())
-    {
-        cerr << "ERROR: Could not start CAN input source\n";
-        server.stop();
-        return 1;
-    }
-
-    cout << "CAN Guard is running.\n";
-    cout << "Press CTRL+C to stop.\n";
-
-    // 12. Keep application alive
     while (running)
     {
-        this_thread::sleep_for(
-            chrono::milliseconds(200)
-        );
+        this_thread::sleep_for(chrono::milliseconds(200));
+        string again;
+        {
+            lock_guard<mutex> guard(sourceMutex);
+            if (!replayFile.empty() && wallMs() - lastFrameMs > 2000) again = replayFile;
+        }
+        if (!again.empty()) startSource("replay", again);    // loop the log
     }
 
-    // 13. Clean shutdown
-    cout << "\nStopping CAN Guard...\n";
-
-    source->stop();
+    {
+        lock_guard<mutex> guard(sourceMutex);
+        if (source) source->stop();
+    }
     attack.stop();
-    server.stop();
-
-    cout << "CAN Guard stopped successfully.\n";
-
-    return 0;
+    svr.stop();
+    web.join();
+    return exitCode;
 }

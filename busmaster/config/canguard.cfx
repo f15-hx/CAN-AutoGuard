@@ -924,24 +924,6 @@
     </CAN_Signal_Graph>
     <CAN_Log>
       <LogOnConnect>0</LogOnConnect>
-      <Log_Block>
-        <IsEnabled>TRUE</IsEnabled>
-        <Time_Mode>SYSTEM</Time_Mode>
-        <Numeric_Mode>HEX</Numeric_Mode>
-        <IsAppendLog_Enabled>TRUE</IsAppendLog_Enabled>
-        <Reset_Absolute_Time>FALSE</Reset_Absolute_Time>
-        <Channel>0</Channel>
-        <File_Path>..\logs\normal_traffic.log</File_Path>
-        <Trigger_Start_ID>-1</Trigger_Start_ID>
-        <Trigger_Stop_ID>-1</Trigger_Stop_ID>
-        <IsLogOnTransmission>FALSE</IsLogOnTransmission>
-        <IsLogOnSize>FALSE</IsLogOnSize>
-        <LogOnSize>50</LogOnSize>
-        <IsLogOnTime>FALSE</IsLogOnTime>
-        <LogOnTime>0.30</LogOnTime>
-        <FilesAllowed>10</FilesAllowed>
-        <Comments/>
-      </Log_Block>
     </CAN_Log>
     <J1939_Log>
       <LogOnConnect>0</LogOnConnect>
@@ -953,22 +935,16 @@
       <Window_Position>
         <Visibility>SHOWNORMAL</Visibility>
         <WindowPlacement>RESTORETOMAXIMIZED</WindowPlacement>
-        <Top>51</Top>
-        <Left>924</Left>
-        <Bottom>425</Bottom>
-        <Right>1206</Right>
+        <Top>92</Top>
+        <Left>793</Left>
+        <Bottom>471</Bottom>
+        <Right>1075</Right>
       </Window_Position>
       <Node>
-        <Name>EngineECU</Name>
+        <Name>AttackerNode</Name>
         <Is_Enabled>TRUE</Is_Enabled>
         <File_Type>C_CPP_FILE</File_Type>
-        <File_Path>..\nodes\EngineECU.cpp</File_Path>
-      </Node>
-      <Node>
-        <Name>SpeedSensorECU</Name>
-        <Is_Enabled>TRUE</Is_Enabled>
-        <File_Type>C_CPP_FILE</File_Type>
-        <File_Path>..\nodes\SpeedSensorECU.cpp</File_Path>
+        <File_Path>..\nodes\AttackerNode.cpp</File_Path>
       </Node>
       <Node>
         <Name>BrakeECU</Name>
@@ -977,22 +953,34 @@
         <File_Path>..\nodes\BrakeECU.cpp</File_Path>
       </Node>
       <Node>
-        <Name>DoorECU</Name>
-        <Is_Enabled>TRUE</Is_Enabled>
-        <File_Type>C_CPP_FILE</File_Type>
-        <File_Path>..\nodes\DoorECU.cpp</File_Path>
-      </Node>
-      <Node>
         <Name>DashboardECU</Name>
         <Is_Enabled>TRUE</Is_Enabled>
         <File_Type>C_CPP_FILE</File_Type>
         <File_Path>..\nodes\DashboardECU.cpp</File_Path>
       </Node>
       <Node>
+        <Name>DoorECU</Name>
+        <Is_Enabled>TRUE</Is_Enabled>
+        <File_Type>C_CPP_FILE</File_Type>
+        <File_Path>..\nodes\DoorECU.cpp</File_Path>
+      </Node>
+      <Node>
+        <Name>EngineECU</Name>
+        <Is_Enabled>TRUE</Is_Enabled>
+        <File_Type>C_CPP_FILE</File_Type>
+        <File_Path>..\nodes\EngineECU.cpp</File_Path>
+      </Node>
+      <Node>
         <Name>ForwarderNode</Name>
         <Is_Enabled>TRUE</Is_Enabled>
         <File_Type>C_CPP_FILE</File_Type>
         <File_Path>..\nodes\ForwarderNode.cpp</File_Path>
+      </Node>
+      <Node>
+        <Name>SpeedSensorECU</Name>
+        <Is_Enabled>TRUE</Is_Enabled>
+        <File_Type>C_CPP_FILE</File_Type>
+        <File_Path>..\nodes\SpeedSensorECU.cpp</File_Path>
       </Node>
     </CAN_Simulated_Systems>
     <J1939_Simulated_Systems>
@@ -1073,7 +1061,7 @@
         <WindowPlacement>SETMINPOSITION</WindowPlacement>
         <Top>0</Top>
         <Left>0</Left>
-        <Bottom>311</Bottom>
+        <Bottom>319</Bottom>
         <Right>1104</Right>
       </Window_Position>
       <Interpretation_Window_Position>
@@ -1173,7 +1161,7 @@
         <WindowPlacement>SETMINPOSITION</WindowPlacement>
         <Top>0</Top>
         <Left>0</Left>
-        <Bottom>311</Bottom>
+        <Bottom>319</Bottom>
         <Right>1104</Right>
       </Window_Position>
       <Interpretation_Window_Position>
@@ -1258,7 +1246,7 @@
         <WindowPlacement>SETMINPOSITION</WindowPlacement>
         <Top>0</Top>
         <Left>0</Left>
-        <Bottom>311</Bottom>
+        <Bottom>319</Bottom>
         <Right>1104</Right>
       </Window_Position>
       <Interpretation_Window_Position>

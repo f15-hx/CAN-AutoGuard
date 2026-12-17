@@ -107,7 +107,7 @@ export function renderSettings(){
           </div>
           <div class="settings-row">
             <strong>Connection</strong>
-            <span class="badge badge-warning">Backend not connected</span>
+            <span class="badge badge-warning">Backend Connected</span>
           </div>
         </div>
       </div>
